@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Korean Full Menu Game</title>
+<style>
+body{font-family:Arial;background:#eef2ff;text-align:center;padding:20px;}
+.card{background:white;padding:20px;margin:20px auto;max-width:900px;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,0.1);} 
+button{padding:10px;margin:6px;border:none;border-radius:8px;cursor:pointer;font-size:16px;}
+.option{background:#e3e8ff;width:70%;}
+.sound{width:60px;background:#ffd966;}
+.menu{background:#6366f1;color:white;width:90%;}
+.correct{background:#22c55e !important;color:white;}
+.wrong{background:#ef4444 !important;color:white;}
+.nav{background:#111827;color:white;}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.col h3{margin-bottom:10px;}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;flex-direction:column;color:white;}
+input{padding:10px;font-size:18px;border-radius:8px;border:none;margin:6px;}
+</style>
+</head>
+<body>
+
+<h1>🎮 Korean Full RPG Game</h1>
+
+<div id="overlay">
+<h2>👤 Вход</h2>
+<input id="nameInput" placeholder="Име">
+<input id="passInput" placeholder="Парола" type="password">
+<button onclick="startGame()">Старт</button>
+</div>
+
+<div id="menu" class="card" style="display:none;">
+<h2>Main Menu (BG ↔ KR)</h2>
+
+<div class="grid">
+<div class="col">
+<h3>🇧🇬 ➜ 🇰🇷</h3>
+<button class="menu" onclick="startCategory('adj','bg2kr','Описание')">🧠 Описание</button>
+<button class="menu" onclick="startCategory('verb','bg2kr','Действия')">🏃 Действия</button>
+<button class="menu" onclick="startCategory('noun','bg2kr','Места')">🏫 Места</button>
+<button class="menu" onclick="startCategory('prep','bg2kr','Предлози')">📍 Предлози</button>
+<button class="menu" onclick="startCategory('all','bg2kr','Всичко')">🌍 ВСИЧКО</button>
+</div>
+
+<div class="col">
+<h3>🇰🇷 ➜ 🇧🇬</h3>
+<button class="menu" onclick="startCategory('adj','kr2bg','형용사')">🧠 형용사</button>
+<button class="menu" onclick="startCategory('verb','kr2bg','동사')">🏃 동사</button>
+<button class="menu" onclick="startCategory('noun','kr2bg','장소')">🏫 장소</button>
+<button class="menu" onclick="startCategory('prep','kr2bg','전치사')">📍 전치사</button>
+<button class="menu" onclick="startCategory('all','kr2bg','전체')">🌍 전체</button>
+</div>
+</div>
+
+<h3>🏆 Leaderboard</h3>
+<button onclick="setLB('history')">📜 History</button>
+<button onclick="setLB('ranking')">🏆 Ranking</button>
+<div id="leaderboard"></div>
+<div id="profile"></div>
+</div>
+
+<div id="game" class="card" style="display:none;">
+<h2 id="question"></h2>
+<div id="options"></div>
+<button class="nav" onclick="prevQ()">⬅</button>
+<button class="nav" onclick="nextQ()">➡</button>
+<button onclick="backMenu()">⬅ Menu</button>
+</div>
+
+<script>
+let questions=[],i=0,mode="bg2kr",userName="",password="",startTime=0,score=0,answered=false,catName="",lbMode="history";
+
+function shuffle(a){return [...a].sort(()=>Math.random()-0.5);}
+
+function speak(text, lang){
+let url="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+lang+"&q="+encodeURIComponent(text);
+new Audio(url).play();
+}
+
+// ================= WORD DATABASE =================
+const adj=[
+{q:"дебел",o:["뚱뚱해요","날씬해요","커요"],a:"뚱뚱해요"},
+{q:"строен",o:["날씬해요","뚱뚱해요","작아요"],a:"날씬해요"},
+{q:"умен",o:["똑똑해요","귀여워요","작아요"],a:"똑똑해요"},
+{q:"висок",o:["키가 커요","작아요","낮아요"],a:"키가 커요"},
+{q:"жълт",o:["노란색","빨강","파랑"],a:"노란색"},
+{q:"черен",o:["검정","하양","초록"],a:"검정"},
+{q:"син",o:["파랑","빨강","노랑"],a:"파랑"},
+{q:"бял",o:["하양","검정","초록"],a:"하양"},
+{q:"красив",o:["예뻐요","커요","작아요"],a:"예뻐요"},
+{q:"високо",o:["높아요","낮아요","작아요"],a:"높아요"},
+{q:"червен",o:["빨강","파랑","검정"],a:"빨강"},
+{q:"мил",o:["친절해요","커요","작아요"],a:"친절해요"},
+{q:"сладък",o:["귀여워요","커요","높아요"],a:"귀여워요"},
+{q:"миличък",o:["귀여워요","예뻐요","가요"],a:"귀여워요"}
+];
+
+const verb=[
+{q:"гледам",o:["봐요","먹어요","가요"],a:"봐요"},
+{q:"рисувам",o:["그려요","먹어요","자요"],a:"그려요"},
+{q:"отивам",o:["가요","와요","봐요"],a:"가요"},
+{q:"идвам",o:["와요","가요","봐요"],a:"와요"},
+{q:"правя",o:["해요","먹어요","자요"],a:"해요"},
+{q:"уча",o:["공부해요","봐요","먹어요"],a:"공부해요"},
+{q:"пиша",o:["써요","읽어요","가요"],a:"써요"},
+{q:"чета",o:["읽어요","써요","가요"],a:"읽어요"},
+{q:"бягам",o:["뛰어요","먹어요","자요"],a:"뛰어요"},
+{q:"ям",o:["먹어요","마셔요","가요"],a:"먹어요"},
+{q:"пия",o:["마셔요","먹어요","자요"],a:"마셔요"},
+{q:"срещам",o:["만나요","가요","먹어요"],a:"만나요"},
+{q:"обличам",o:["입어요","가요","먹어요"],a:"입어요"},
+{q:"слушам",o:["들어요","봐요","먹어요"],a:"들어요"},
+{q:"спортувам",o:["운동해요","먹어요","가요"],a:"운동해요"},
+{q:"мия",o:["씻어요","먹어요","가요"],a:"씻어요"},
+{q:"разговарям",o:["말해요","먹어요","가요"],a:"말해요"},
+{q:"снимам",o:["사진찍어요","먹어요","가요"],a:"사진찍어요"}
+];
+
+const noun=[
+{q:"лаборатория",o:["실험실","교실","도서관"],a:"실험실"},
+{q:"учебна стая",o:["교실","매점","도서관"],a:"교실"},
+{q:"класна стая",o:["교실","체육관","매점"],a:"교실"},
+{q:"лавка",o:["매점","교실","도서관"],a:"매점"},
+{q:"физкултурен салон",o:["체육관","교실","도서관"],a:"체육관"},
+{q:"компютърна стая",o:["컴퓨터실","교실","도서관"],a:"컴퓨터실"},
+{q:"медицински кабинет",o:["보건실","교실","도서관"],a:"보건실"},
+{q:"библиотека",o:["도서관","교실","매점"],a:"도서관"}
+];
+
+const prep=[
+{q:"над/върху",o:["위","아래","뒤"],a:"위"},
+{q:"под",o:["아래","위","옆"],a:"아래"},
+{q:"пред",o:["앞","뒤","안"],a:"앞"},
+{q:"зад",o:["뒤","앞","위"],a:"뒤"},
+{q:"до",o:["옆","안","위"],a:"옆"},
+{q:"в",o:["안","밖","위"],a:"안"},
+{q:"ляво",o:["왼쪽","오른쪽","앞"],a:"왼쪽"},
+{q:"дясно",o:["오른쪽","왼쪽","뒤"],a:"오른쪽"}
+];
+
+// ================= USERS =================
+function getUsers(){return JSON.parse(localStorage.getItem("users")||"{}");}
+function saveUsers(u){localStorage.setItem("users",JSON.stringify(u));}
+
+function startGame(){
+userName=nameInput.value||"Player";
+password=passInput.value||"1234";
+let users=getUsers();
+if(users[userName]){
+if(users[userName].password!==password){alert("Грешна парола!");return;}
+}else{
+users[userName]={password,total:0,sessions:[]};
+saveUsers(users);
+}
+overlay.style.display="none";
+menu.style.display="block";
+showProfile();
+loadLeaderboard();
+}
+
+function showProfile(){
+let u=getUsers()[userName]||{total:0};
+profile.innerHTML=`👤 ${userName}<br>⭐ ${u.total}`;
+}
+
+function saveSession(){
+let t=Math.round((Date.now()-startTime)/1000);
+let u=getUsers();
+u[userName].total+=score;
+u[userName].sessions.push({cat:catName,score,time:t});
+saveUsers(u);
+}
+
+function startCategory(c,m,name){mode=m;catName=name;score=0;startTime=Date.now();answered=false;
+let base=c=="adj"?adj:c=="verb"?verb:c=="noun"?noun:c=="prep"?prep:[...adj,...verb,...noun,...prep];
+questions=shuffle(base);i=0;menu.style.display="none";game.style.display="block";load();}
+
+function load(){answered=false;if(i>=questions.length){saveSession();backMenu();return;}
+let q=questions[i];let opts=[];
+if(mode=="bg2kr")opts=shuffle(q.o);
+else{let pool=(adj.includes(q)?adj:verb.includes(q)?verb:noun.includes(q)?noun:prep);let wrong=shuffle(pool.filter(x=>x.q!=q.q).map(x=>x.q)).slice(0,2);opts=shuffle([q.q,...wrong]);}
+question.innerText=(mode=="bg2kr"?"🇧🇬 "+q.q:"🇰🇷 "+q.a);
+options.innerHTML="";
+opts.forEach(o=>{
+let d=document.createElement("div");
+let b=document.createElement("button");b.innerText=o;b.className="option";b.onclick=()=>check(o);
+let s=document.createElement("button");s.innerText="🔊";s.className="sound";
+s.onclick=()=>speak(o,mode=="bg2kr"?"ko":"bg");
+d.appendChild(b);d.appendChild(s);
+options.appendChild(d);
+});}
+
+function check(a){if(answered)return;answered=true;let q=questions[i];let c=mode=="bg2kr"?q.a:q.q;if(a==c)score++;document.querySelectorAll(".option").forEach(b=>{if(b.innerText==c)b.classList.add("correct");if(b.innerText==a&&a!=c)b.classList.add("wrong");});}
+
+function nextQ(){i++;load();}
+function prevQ(){if(i>0)i--;load();}
+function backMenu(){menu.style.display="block";game.style.display="none";renderLB();showProfile();}
+
+// ================= LEADERBOARD MODES =================
+function setLB(m){lbMode=m;renderLB();}
+
+function renderLB(){
+let u=getUsers();
+let html="";
+
+if(lbMode=="history"){
+let rows=[];
+Object.keys(u).forEach(name=>{
+(u[name].sessions||[]).forEach(s=>{
+rows.push(`👤 ${name} | 📚 ${s.cat} | ⭐ ${s.score} | ⏱ ${s.time}s`);
+});
+});
+html=rows.slice(-15).reverse().join("<br>");
+}
+
+if(lbMode=="ranking"){
+let arr=[];
+Object.keys(u).forEach(name=>{
+let sessions=u[name].sessions||[];
+let total=sessions.reduce((a,b)=>a+b.score,0);
+let bestTime=sessions.length?Math.min(...sessions.map(s=>s.time)):0;
+let cups=sessions.length;
+arr.push({name,total,bestTime,cups});
+});
+arr.sort((a,b)=>b.total-a.total || a.bestTime-b.bestTime);
+html=arr.map((x,i)=>
+`🏆 ${i+1}. ${x.name} | ⭐ ${x.total} | ⏱ ${x.bestTime}s | 🏅 ${x.cups}`
+).join("<br>");
+}
+
+leaderboard.innerHTML=html;
+}
+</script>
+</body>
+</html>
